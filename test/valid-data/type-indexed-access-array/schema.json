@@ -1,0 +1,34 @@
+{
+  "$ref": "#/definitions/MyObject",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "MyObject": {
+      "additionalProperties": false,
+      "properties": {
+        "first": {
+          "type": "string"
+        },
+        "item": {
+          "type": "string"
+        },
+        "length": {
+          "type": "number"
+        },
+        "readonlyLength": {
+          "type": "number"
+        },
+        "second": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "length",
+        "readonlyLength",
+        "first",
+        "second",
+        "item"
+      ],
+      "type": "object"
+    }
+  }
+}

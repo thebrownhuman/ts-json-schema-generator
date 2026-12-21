@@ -145,8 +145,13 @@ export function getTypeByKey(type: BaseType, index: LiteralType | StringType | N
         }
         return type.getTypes().find((it, idx) => idx === index.getValue());
     }
-    if (type instanceof ArrayType && index instanceof NumberType) {
-        return type.getItem();
+    if (type instanceof ArrayType) {
+        if (index instanceof LiteralType && index.getValue() === "length") {
+            return new NumberType();
+        }
+        if (index instanceof NumberType || (index instanceof LiteralType && typeof index.getValue() === "number")) {
+            return type.getItem();
+        }
     }
     if (type instanceof ObjectType) {
         if (index instanceof LiteralType) {
