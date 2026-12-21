@@ -8,6 +8,18 @@
         "alias": {
           "additionalProperties": false,
           "properties": {
+            "rest": {
+              "additionalProperties": false,
+              "properties": {
+                "value": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "value"
+              ],
+              "type": "object"
+            },
             "self": {
               "additionalProperties": false,
               "properties": {
@@ -58,6 +70,18 @@
         "model": {
           "additionalProperties": false,
           "properties": {
+            "copy": {
+              "additionalProperties": false,
+              "properties": {
+                "param": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "param"
+              ],
+              "type": "object"
+            },
             "param": {
               "type": "boolean"
             },
@@ -83,18 +107,60 @@
           "minLength": 1,
           "type": "string"
         },
+        "peer": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "tags": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "name",
+            "id"
+          ],
+          "type": "object"
+        },
         "tags": {
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "text": {
+          "additionalProperties": false,
+          "properties": {
+            "content": {
+              "additionalProperties": false,
+              "properties": {
+                "left": {
+                  "type": "number"
+                }
+              },
+              "type": "object"
+            },
+            "left": {
+              "type": "number"
+            }
+          },
+          "type": "object"
         }
       },
       "required": [
         "alias",
         "id",
         "model",
-        "name"
+        "name",
+        "text"
       ],
       "type": "object"
     }

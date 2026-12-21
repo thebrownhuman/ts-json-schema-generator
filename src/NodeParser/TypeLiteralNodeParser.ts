@@ -17,7 +17,7 @@ import { AnnotatedType } from "../Type/AnnotatedType.js";
 import { AliasType } from "../Type/AliasType.js";
 import type { BaseType } from "../Type/BaseType.js";
 import { DefinitionType } from "../Type/DefinitionType.js";
-import type { LiteralType } from "../Type/LiteralType.js";
+import { LiteralType } from "../Type/LiteralType.js";
 import { NeverType } from "../Type/NeverType.js";
 import { ObjectProperty, ObjectType } from "../Type/ObjectType.js";
 import type { ReferenceType } from "../Type/ReferenceType.js";
@@ -47,6 +47,9 @@ export class TypeLiteralNodeParser implements SubNodeParser {
             reference.setPropertyResolver((key) =>
                 getTypeByKey(new ObjectType(id, [], this.getProperties(node, context, key) ?? [], false), key),
             );
+            reference.setKeysResolver(() =>
+                this.getMembers(node).map((member) => new LiteralType(strip(this.getPropertyName(member.name)))),
+            );
         }
 
         const properties = this.getProperties(node, context);
@@ -70,19 +73,31 @@ export class TypeLiteralNodeParser implements SubNodeParser {
     }
 
     /**
-     * @param key - Creates only the property with this name, which works while the node is still being created.
+     * The members that become properties, read from the syntax tree only.
+     *
+     * @param key - Selects only the member with this name.
      */
-    protected getProperties(node: TypeLiteralNode, context: Context, key?: LiteralType): ObjectProperty[] | undefined {
-        let hasRequiredNever = false;
-
-        const properties = node.members
+    protected getMembers(
+        node: TypeLiteralNode,
+        key?: LiteralType,
+    ): (PropertySignatureDeclaration | MethodSignatureDeclaration)[] {
+        return node.members
             .filter(
                 (element): element is PropertySignatureDeclaration | MethodSignatureDeclaration =>
                     isPropertySignatureDeclaration(element) || isMethodSignatureDeclaration(element),
             )
             .filter((propertyNode) => !isNodeHidden(propertyNode))
             .filter((propertyNode) => !isSymbolKey(this.getPropertyName(propertyNode.name)))
-            .filter((propertyNode) => !key || strip(this.getPropertyName(propertyNode.name)) === key.getValue())
+            .filter((propertyNode) => !key || strip(this.getPropertyName(propertyNode.name)) === key.getValue());
+    }
+
+    /**
+     * @param key - Creates only the property with this name, which works while the node is still being created.
+     */
+    protected getProperties(node: TypeLiteralNode, context: Context, key?: LiteralType): ObjectProperty[] | undefined {
+        let hasRequiredNever = false;
+
+        const properties = this.getMembers(node, key)
             .map(
                 (propertyNode) =>
                     new ObjectProperty(

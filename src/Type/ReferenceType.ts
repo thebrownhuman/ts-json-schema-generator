@@ -11,6 +11,8 @@ export class ReferenceType extends BaseType {
 
     private propertyResolver: ((key: LiteralType) => BaseType | undefined) | null = null;
 
+    private keysResolver: (() => LiteralType[]) | null = null;
+
     public getId(): string {
         if (this.id === null || this.id === undefined) {
             throw new JsonTypeError("Reference type ID not set yet", this);
@@ -63,5 +65,17 @@ export class ReferenceType extends BaseType {
 
     public getPropertyType(key: LiteralType): BaseType | undefined {
         return this.propertyResolver?.(key);
+    }
+
+    /**
+     * Like the property resolver, but for `keyof T` while `T` is being created, like `Omit<User, "id">` in a member
+     * of `User`.
+     */
+    public setKeysResolver(resolver: () => LiteralType[]): void {
+        this.keysResolver = resolver;
+    }
+
+    public getKeys(): LiteralType[] {
+        return this.keysResolver?.() ?? [];
     }
 }

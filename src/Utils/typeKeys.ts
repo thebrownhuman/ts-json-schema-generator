@@ -41,6 +41,11 @@ function getTupleLength(type: TupleType): BaseType {
 export function getTypeKeys(type: BaseType): LiteralType[] {
     type = derefType(type);
 
+    // Still a reference after dereferencing, so the type is being created.
+    if (type instanceof ReferenceType) {
+        return uniqueLiterals(type.getKeys());
+    }
+
     if (type instanceof IntersectionType) {
         return uniqueLiterals(type.getTypes().flatMap((subType) => getTypeKeys(subType)));
     }
@@ -71,6 +76,10 @@ export function getTypeKeys(type: BaseType): LiteralType[] {
  */
 export function hasTypeKey(type: BaseType, value: LiteralValue): boolean {
     type = derefType(type);
+
+    if (type instanceof ReferenceType) {
+        return type.getKeys().some((key) => key.getValue() === value);
+    }
 
     if (type instanceof IntersectionType) {
         return type.getTypes().some((subType) => hasTypeKey(subType, value));

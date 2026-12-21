@@ -30,7 +30,7 @@ import { AliasType } from "../Type/AliasType.js";
 import { ArrayType } from "../Type/ArrayType.js";
 import type { BaseType } from "../Type/BaseType.js";
 import { DefinitionType } from "../Type/DefinitionType.js";
-import type { LiteralType } from "../Type/LiteralType.js";
+import { LiteralType } from "../Type/LiteralType.js";
 import { NeverType } from "../Type/NeverType.js";
 import { ObjectProperty, ObjectType } from "../Type/ObjectType.js";
 import type { ReferenceType } from "../Type/ReferenceType.js";
@@ -42,11 +42,11 @@ import { getSymbolAtLocation, getTypeAtLocation, getTypesAtLocation } from "../U
 import { isSymbolKey } from "../Utils/isSymbolKey.js";
 import { hasNumericIndex } from "../Utils/hasNumericIndex.js";
 import { strip } from "../Utils/String.js";
-import { getTypeByKey } from "../Utils/typeKeys.js";
+import { getTypeByKey, getTypeKeys } from "../Utils/typeKeys.js";
 
-function isOptional(
-    member: PropertyDeclaration | PropertySignatureDeclaration | ParameterPropertyDeclaration,
-): boolean {
+type Member = PropertyDeclaration | PropertySignatureDeclaration | ParameterPropertyDeclaration;
+
+function isOptional(member: Member): boolean {
     const token = isParameterDeclaration(member) ? member.questionToken : member.postfixToken;
     return token?.kind === SyntaxKind.QuestionToken;
 }
@@ -90,6 +90,25 @@ export class InterfaceAndClassNodeParser implements SubNodeParser {
                 const baseTypes = properties.length ? [] : this.getBaseTypes(node, context);
 
                 return getTypeByKey(new ObjectType(id, baseTypes, properties, false), key);
+            });
+
+            let resolvingKeys = false;
+            reference.setKeysResolver(() => {
+                // Members without a type and without an initializer are left out of the properties too.
+                const keys = this.getMembers(node)
+                    .filter((member) => member.type !== undefined || member.initializer !== undefined)
+                    .map((member) => new LiteralType(strip(this.getPropertyName(member.name))));
+
+                // A base type that asks for the keys of this type again only gets the declared members.
+                if (resolvingKeys) {
+                    return keys;
+                }
+                resolvingKeys = true;
+                try {
+                    return [...keys, ...this.getBaseTypes(node, context).flatMap((baseType) => getTypeKeys(baseType))];
+                } finally {
+                    resolvingKeys = false;
+                }
             });
         }
 
@@ -161,18 +180,12 @@ export class InterfaceAndClassNodeParser implements SubNodeParser {
     }
 
     /**
-     * @param key - Creates only the property with this name, which works while the node is still being created.
+     * The members that become properties, read from the syntax tree only.
+     *
+     * @param key - Selects only the member with this name.
      */
-    protected getProperties(
-        node: InterfaceDeclaration | ClassDeclaration,
-        context: Context,
-        key?: LiteralType,
-    ): ObjectProperty[] | undefined {
-        let hasRequiredNever = false;
-
-        type Member = PropertyDeclaration | PropertySignatureDeclaration | ParameterPropertyDeclaration;
-
-        const selectedMembers = (node.members as NodeArray<TypeElement | ClassElement>)
+    protected getMembers(node: InterfaceDeclaration | ClassDeclaration, key?: LiteralType): Member[] {
+        return (node.members as NodeArray<TypeElement | ClassElement>)
             .reduce((members, member) => {
                 if (isConstructorDeclaration(member)) {
                     const params = member.parameters.filter((param) =>
@@ -188,6 +201,19 @@ export class InterfaceAndClassNodeParser implements SubNodeParser {
             .filter((member) => !isPrivateIdentifier(member.name))
             .filter((member) => !isSymbolKey(this.getPropertyName(member.name)))
             .filter((member) => !key || strip(this.getPropertyName(member.name)) === key.getValue());
+    }
+
+    /**
+     * @param key - Creates only the property with this name, which works while the node is still being created.
+     */
+    protected getProperties(
+        node: InterfaceDeclaration | ClassDeclaration,
+        context: Context,
+        key?: LiteralType,
+    ): ObjectProperty[] | undefined {
+        let hasRequiredNever = false;
+
+        const selectedMembers = this.getMembers(node, key);
 
         // The type of every member without a type annotation is needed, so they are looked up with one request.
         getTypesAtLocation(
